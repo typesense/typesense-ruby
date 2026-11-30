@@ -98,11 +98,7 @@ module Typesense
 
           @logger.debug "Request #{method}:#{uri_for(endpoint, node)} to Node #{node[:index]} was successfully made (at the network layer). response.status was #{response.status}."
 
-          parsed_response = if response.headers && (response.headers['content-type'] || '').include?('application/json')
-                              JSON.parse(response.body)
-                            else
-                              response.body
-                            end
+          parsed_response = parse_response_body(response)
 
           # If response is 2xx return the object, else raise the response as an exception
           return parsed_response if response.status.between?(200, 299)
@@ -132,6 +128,18 @@ module Typesense
     end
 
     private
+
+    # An error response with an unparseable JSON body returns nil, so that the status
+    # still decides which exception is raised and whether the request is retried.
+    def parse_response_body(response)
+      return response.body unless response.headers && (response.headers['content-type'] || '').include?('application/json')
+
+      JSON.parse(response.body)
+    rescue JSON::ParserError
+      raise if response.status.between?(200, 299)
+
+      nil
+    end
 
     # Faraday 2.9.2 and later only treat a request URL as absolute when it starts
     # with a lower-case "http://" or "https://".

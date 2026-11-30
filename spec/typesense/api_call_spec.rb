@@ -244,6 +244,36 @@ describe Typesense::ApiCall do
     end
   end
 
+  describe 'unparseable JSON bodies' do
+    def stub_node(index, status:, body:)
+      stub_request(:get, api_call.send(:uri_for, '/', typesense.configuration.nodes[index]))
+        .to_return(status: status, body: body, headers: { 'Content-Type' => 'application/json' })
+    end
+
+    it 'retries the next node when a server error has an empty body' do
+      node_0_stub = stub_node(0, status: 503, body: '')
+      node_1_stub = stub_node(1, status: 200, body: JSON.dump('hits' => []))
+
+      expect(api_call.get('/')).to eq('hits' => [])
+      expect(node_0_stub).to have_been_requested.once
+      expect(node_1_stub).to have_been_requested.once
+    end
+
+    it 'raises the error class for the status when the error body is not valid JSON' do
+      stub_node(0, status: 404, body: '<html>Not Found</html>')
+
+      expect { api_call.get('/') }.to raise_error(Typesense::Error::ObjectNotFound, 'Error') do |error|
+        expect(error.data[:response].body).to eq('<html>Not Found</html>')
+      end
+    end
+
+    it 'still raises a parser error for a successful response' do
+      stub_node(0, status: 200, body: '{')
+
+      expect { api_call.get('/') }.to raise_error(JSON::ParserError)
+    end
+  end
+
   describe '#post' do
     it_behaves_like 'General error handling', :post
     it_behaves_like 'Node selection', :post
