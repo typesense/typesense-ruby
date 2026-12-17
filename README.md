@@ -5,6 +5,15 @@ Ruby client library for accessing the [Typesense HTTP API](https://github.com/ty
 
 Follows the API spec [here](https://github.com/typesense/typesense-api-spec).
 
+[Typesense](https://typesense.org) is an open source search engine for developers and AI agents. It combines typo-tolerant keyword search with vector, semantic, hybrid, and geo search through one REST API. The quickest way to get a server is [Typesense Cloud](https://cloud.typesense.org), which runs it as a managed cluster. The server is open source, so you can also self-host it.
+
+## Documentation
+
+- [Typesense API reference](https://typesense.org/docs/latest/api/): every endpoint, with Ruby examples.
+- [Build a search application](https://typesense.org/docs/guide/building-a-search-application.html): a walk-through from creating a collection to the first search.
+- [llms.txt](https://typesense.org/docs/llms.txt): an index of the documentation for LLMs and coding agents. [llms-full.txt](https://typesense.org/docs/llms-full.txt) has the whole documentation in one file.
+- Markdown with only Ruby samples: on docs pages that have code samples, replace `.html` with `.ruby.md`, for example [search.ruby.md](https://typesense.org/docs/latest/api/search.ruby.md).
+
 ## Installation
 
 Add this line to your application's Gemfile:
@@ -21,13 +30,27 @@ Or install it yourself as:
 
     $ gem install typesense
 
-## Usage
+## Get a Typesense server
 
-You'll find detailed documentation here: [https://typesense.org/api/](https://typesense.org/api/)
+To use this client you need a Typesense host and an API key.
+
+- **Typesense Cloud:** a managed cluster, with no servers to run or upgrade. [Create a cluster](https://cloud.typesense.org), then generate API keys from the cluster's page. Your nodes look like `xxx.a1.typesense.net`, on port `443` over `https`. A new account can start with a free-tier cluster.
+- **Self-hosted:** run the open source server on your own infrastructure. With Docker:
+
+  ```shell
+  docker run -p 127.0.0.1:8108:8108 -v "$(pwd)/typesense-data:/data" typesense/typesense:30.2 \
+    --data-dir /data --api-key=xyz --enable-cors
+  ```
+
+  Your node is then `localhost`, on port `8108` over `http`. See the [installation guide](https://typesense.org/docs/guide/install-typesense.html) for packages and binaries.
+
+Both run the same server and API, so this client works the same with either.
+
+## Usage
 
 Here are some examples with inline comments that walk you through how to use the Ruby client: [examples](examples)
 
-Tests are also a good place to know how the the library works internally: [spec](spec)
+Tests are also a good place to know how the library works internally: [spec](spec)
 
 ### Error handling
 
@@ -54,7 +77,7 @@ By default, the client opens a fresh HTTP connection (and TLS handshake) for eve
 ```ruby
 Typesense::Client.new(
   api_key: ENV['TYPESENSE_API_KEY'],
-  nodes: [{ host: 'localhost', port: 8108, protocol: 'https' }],
+  nodes: [{ host: 'xxx.a1.typesense.net', port: 443, protocol: 'https' }],
   connection_timeout_seconds: 3,
   num_retries: 1,
   keep_alive_connections: true
@@ -69,6 +92,10 @@ Notes:
 - The underlying `net_http_persistent` adapter holds at most `keep_alive_pool_size` sockets per origin (default `1`, which matches the per-`(thread, node)` cache above). The default of `1` is the safe choice for the vast majority of users — because we already cache one Faraday connection per `(thread, node)` and `Net::HTTP` is not thread-safe, a single socket per pool is all the adapter needs. Only raise this if you have a specific reason to keep additional sockets warm per origin (e.g. a non-standard concurrency model layered on top of this client); a larger pool will not increase request throughput on its own.
 - `keep_alive_idle_timeout_seconds` and `keep_alive_pool_size` are only valid when `keep_alive_connections: true`; setting them otherwise raises `Typesense::Error::MissingConfiguration`.
 - The option defaults to `false`, so upgrading the gem does not change behaviour until you opt in.
+
+## Rails
+
+If you're building with Rails, [typesense-rails](https://github.com/typesense/typesense-rails) builds on this client to index ActiveRecord, Sequel, and Mongoid models and search them from your models. Its [README](https://github.com/typesense/typesense-rails#readme) has the Gemfile line and the configuration options.
 
 ## Compatibility
 
@@ -88,6 +115,27 @@ Notes:
 | \>= v0.12.1      | \>= v0.5.0     |
 | \>= v0.12.0      | \>= v0.4.0     |
 | <= v0.11         | <= v0.3.0      |
+
+## Using Typesense with AI coding agents
+
+Coding agents write better Typesense code when they read the current docs instead of relying on training data.
+
+- Add this to your project's `AGENTS.md` (or `CLAUDE.md`, `.cursor/rules`, or your agent's equivalent):
+
+  ```markdown
+  This project uses Typesense through the typesense Ruby client (https://github.com/typesense/typesense-ruby).
+  - Docs index for agents: https://typesense.org/docs/llms.txt
+  - Ruby examples: on Typesense docs pages that have code samples, replace .html with .ruby.md, e.g. https://typesense.org/docs/latest/api/search.ruby.md
+  - Use a search-only API key in any client-side code; keep the admin key on the server.
+  ```
+
+- If you use Typesense Cloud, connect your agent to the [Typesense Cloud MCP server](https://typesense.org/docs/guide/typesense-cloud/mcp-server.html) so it can create clusters and collections, import and search data, and manage API keys, within the permissions you grant when you connect it. In Claude Code, add the server:
+
+  ```shell
+  claude mcp add --transport http typesense-cloud https://cloud.typesense.org/mcp/v1
+  ```
+
+  Then open a new Claude Code session, run `/mcp`, select `typesense-cloud`, and choose Authenticate. The guide covers Codex, Cursor, VS Code, ChatGPT, and other MCP clients.
 
 ## Development
 
