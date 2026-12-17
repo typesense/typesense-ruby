@@ -93,6 +93,10 @@ Notes:
 - `keep_alive_idle_timeout_seconds` and `keep_alive_pool_size` are only valid when `keep_alive_connections: true`; setting them otherwise raises `Typesense::Error::MissingConfiguration`.
 - The option defaults to `false`, so upgrading the gem does not change behaviour until you opt in.
 
+## Rails
+
+If you're building with Rails, [typesense-rails](https://github.com/typesense/typesense-rails) builds on this client to index ActiveRecord, Sequel, and Mongoid models and search them from your models. Its [README](https://github.com/typesense/typesense-rails#readme) has the Gemfile line and the configuration options.
+
 ## Compatibility
 
 | Typesense Server | typesense-ruby |
